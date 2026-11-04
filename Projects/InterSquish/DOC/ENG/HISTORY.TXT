@@ -1,6 +1,9 @@
 InterSquish NNTP Server
 
 28.10.2026  Version 2.0.5.28
+            ! Added TCP connection inactivity timeout (10 min)
+			
+28.10.2026  Version 2.0.5.28
             + UTF-8 encoding support in NNTP messages served to the user (added &UTF8 flag in users.cfg)
             + TZUTC kludge support
             + CHRS kludge is now set in outgoing messages

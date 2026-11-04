@@ -35,10 +35,8 @@
     <DEFFILE value=""/>
     <RESDEPEN value="$(RESFILES) isNNTP.dfm isControlWindow.dfm isSMTP.dfm isPOP3.dfm"/>
     <LIBFILES value=""/>
-    <LIBRARIES value="iuScripts.lib iuFTN.lib indy.lib vcldbx.lib vclx.lib bdertl.lib vcldb.lib 
-      dbrtl.lib vcl.lib rtl.lib"/>
-    <SPARELIBS value="rtl.lib vcl.lib dbrtl.lib vcldb.lib bdertl.lib vclx.lib vcldbx.lib 
-      indy.lib iuFTN.lib iuScripts.lib"/>
+    <LIBRARIES value="indy.lib vcldbx.lib vclx.lib bdertl.lib vcldb.lib dbrtl.lib vcl.lib rtl.lib"/>
+    <SPARELIBS value="rtl.lib vcl.lib dbrtl.lib vcldb.lib bdertl.lib vclx.lib vcldbx.lib indy.lib"/>
     <PACKAGES value="rtl.bpi vcl.bpi dbrtl.bpi vcldb.bpi bdertl.bpi"/>
     <PATHCPP value=".;..\..\comp\iuFTN;..\..\comp\iuFTN;..\..\comp\iuFTN;..\..\comp\iuFTN;..\..\comp\iuFTN;..\..\comp\iuFTN;..\..\comp\iuFTNPlus;..\..\comp\iuFTNPlus;..\..\comp\iuLogs;..\..\comp\iuMisc;..\..\comp\iuMisc;..\..\comp\iuMisc;..\..\comp\iuMisc;..\..\comp\iuMisc;..\..\comp\iuMisc;..\..\comp\iuMisc;..\..\comp\iuMisc;..\..\comp\iuNet;..\..\comp\iuNet;..\..\comp\iuNet;..\..\comp\iuNet;..\..\comp\iuNet;..\..\comp\iuNet;..\..\comp\iuNet;..\..\comp\iuNet;..\..\comp\iuNet;..\..\comp\iuNet;..\..\comp\iuScript;..\..\comp\iuScript;..\..\comp\iuScript;..\..\comp\iuScript;..\..\comp\iuRSA;..\..\comp\iuRSA;..\..\comp\iuRSA;..\..\comp\iuRSA;..\..\comp\iuRSA;..\..\comp\iuRSA;..\..\comp\iuRSA;..\..\comp\iuRSA;..\..\comp\iuRSA;..\..\comp\iuRSA;..\..\comp\iuRSA;..\..\comp\iuRSA"/>
     <PATHPAS value=".;"/>
@@ -140,7 +138,7 @@ AutoIncBuild=0
 MajorVer=2
 MinorVer=0
 Release=5
-Build=28
+Build=29
 Debug=0
 PreRelease=0
 Special=0
@@ -152,13 +150,13 @@ CodePage=1251
 [Version Info Keys]
 CompanyName=SAND
 FileDescription=InterSquish NNTP/SMTP/POP3 Server-gate
-FileVersion=2.0.5.28
+FileVersion=2.0.5.29
 InternalName=InterSquish
 LegalCopyright=Ivan Uskov (2:5055/114@fidonet) Fyodor Ustinov (2:5020/79) Andrew Sakhno (2:457/79.11) Andrew Ivanov (2:5023/24.3586)
 LegalTrademarks=
 OriginalFilename=IS.EXE
 ProductName=InterSquish
-ProductVersion=2.0.5.28
+ProductVersion=2.0.5.29
 Comments=
 
 [HistoryLists\hlIncludePath]
@@ -264,10 +262,5 @@ LinkCGLIB=0
 AddServerUnit=1
 AddClientUnit=1
 PrecompiledHeaders=1
-
-[Language]
-ActiveLang=
-ProjectLang=
-RootDir=
   </IDEOPTIONS>
 </PROJECT>

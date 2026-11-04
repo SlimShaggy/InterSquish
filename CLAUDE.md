@@ -14,7 +14,7 @@ This is a maintenance fork of an old (pre-2009) SourceForge project (`intersquis
 - Main project file: `Projects/InterSquish/IS.bpr` — open and build this in C++ Builder 6 to produce `IS.exe`.
 - Several `.bpk`/`.bpg` package files exist under `comp/` and `ProjectGroups/` (e.g. `iuFTN.bpk`, `iuNet`, `iuRSA.bpk`...). Per README.md §10, these do **not** need to be built separately — their `.cpp` files are added directly into `IS.bpr`, so the packages are effectively vendored/legacy artifacts, not real build targets.
 - Distribution: `Projects/InterSquish/!MakeDist.cmd` zips `IS.exe` together with docs/sample configs into `iss.zip`. Requires 7-Zip (`7z`) on `PATH`.
-- Since there's no build available on this (non-Windows-C++Builder) environment, verification of C++ changes is by careful reading, not compilation — flag this to the user rather than claiming a build was tested.
+- Whether C++ Builder 6 is available depends on the machine the repo is cloned to, so check first (`bcc32` on `PATH`, or its install in the registry). If it is, verify C++ changes by compiling: from `Projects/InterSquish`, run `bpr2mak -o<makefile> IS.bpr` (with the makefile outside the repo), then `make -B -f<makefile>`. The build rewrites the tracked `SNs.res`, so restore that file afterwards. If it isn't available, verify by careful reading and tell the user the change was not compiled, rather than claiming a build was tested.
 
 ## Source encoding — read before editing any `.cpp`/`.h`/`.txt` file
 

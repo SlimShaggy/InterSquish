@@ -12,6 +12,10 @@
 #include "iuServerClientThread.h"
 #include "log.h"
 #pragma package(smart_init)
+// ћаксимальное врем€ просто€ клиента (мс). ≈сли за это врем€ от клиента ничего
+// не пришло, считаем соединение брошенным и закрываем его. »наче "мЄртвые"
+// сессии (сон, обрыв св€зи, NAT) вис€т вечно и занимают лимит NumSameConnections.
+#define IDLE_TIMEOUT_MS (10*60*1000)
 
 //---------------------------------------------------------------------------
 __fastcall TiuServerClientThread::TiuServerClientThread(bool CreateSuspended, TServerClientWinSocket* ASocket)
@@ -131,11 +135,20 @@ TraceS(__FUNC__);
       }
       FIntBufPos=0;
 TraceS(__FUNC__);
+      DWORD dwIdleStart=GetTickCount();
       while(!FSocketStream->WaitForData(200))
       {
         Sleep(10);
         if(Terminated || !ClientSocket->Connected)
           return FReceivedLine;
+        //  лиент молчит слишком долго - закрываем соединение
+        if(GetTickCount()-dwIdleStart>=IDLE_TIMEOUT_MS)
+        {
+          Log(AnsiString("TCP/IP: Idle timeout, closing connection. Remote host: [")+ClientSocket->RemoteAddress+"]\n");
+          FReceivedLine="";
+          ClientSocket->Close();
+          return FReceivedLine;
+        }
       }
   if(Terminated || !ClientSocket->Connected)
     return FReceivedLine;

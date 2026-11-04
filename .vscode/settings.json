@@ -5,6 +5,9 @@
     "[properties]":{
       "files.encoding": "cp866"
     },
+    "[ini]":{
+      "files.encoding": "cp866"
+    },
      "[cpp]":{
       "files.encoding": "windows1251"
     },
