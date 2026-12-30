@@ -90,8 +90,8 @@ __fastcall TAreaInfo::TAreaInfo()
     Group=IsPassthru=MaxCount=MaxAge=0;
 }
 
-// Нужно ли писать в эту арию в UTF-8. Явный ключ из Areas.cfg важнее соглашения
-// об имени арии (сегмент UTF8 или UTF-8 между точками); проверяем настоящий тэг
+// Нужно ли писать в эту область в UTF-8. Явный ключ из Areas.cfg важнее соглашения
+// об имени области (сегмент UTF8 или UTF-8 между точками); проверяем настоящий тэг
 // FTN, а не имя, замаскированное mask.ini.
 bool __fastcall TAreaInfo::IsUtf8(void)
 {
@@ -642,9 +642,8 @@ char *pcCurrent;
   }
   while(*(pcCurrent=GetNextWord2(pcLine)))
   {
-    // Кодировка арии, формат как у &Charset в Users.cfg. ParToss и GoldEd этот
-    // ключ игнорируют. В строке он должен стоять до первого "-$": всё, что
-    // после него, менеджер арий ParToss при изменении строки создаёт заново.
+    // Кодировка области, формат как у &Charset в Users.cfg. ParToss и GoldEd этот
+    // ключ игнорируют. В строке он должен стоять до первого "-$".
     if(pcCurrent[0]=='&')
     {
       AnsiString asCharset=AnsiString(pcCurrent+1);

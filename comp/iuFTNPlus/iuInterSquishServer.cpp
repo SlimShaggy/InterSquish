@@ -1165,7 +1165,7 @@ AnsiString __fastcall ExtactREPLY(AnsiString References)
   return Addr.AsString+" "+Stamp;
 }
 //---------------------------------------------------------------------------
-// Имя возвращается в кодировке арии, куда пишем (ToUtf8), независимо от того,
+// Имя возвращается в кодировке области, куда пишем (ToUtf8), независимо от того,
 // в какой кодировке найденное сообщение.
 AnsiString __fastcall TiuIssNNTPServerThread::TryFoundTo(AnsiString Area,AnsiString MsgID,bool ToUtf8)
 {
@@ -1289,7 +1289,7 @@ int iBeginFieldContent;
       }
       else if(IsField(asFieldLine,"From:"))
       {
-        // Для арии в UTF-8 декодируем заранее: сам TFTNAddress декодирует имя в CP866
+        // Для области в UTF-8 декодируем заранее: сам TFTNAddress декодирует имя в CP866
         TFTNAddress tmp(Msg->Utf8 ? DecodeMimeHeader(asFieldContent,true) : asFieldContent);
         Msg->FromName=tmp.UserName!="" ? tmp.UserName : tmp.Account;
 //        Msg->Kludges->KludgeByName("RFC-From:")->AsString=asFromName;
@@ -1364,7 +1364,7 @@ int iBeginFieldContent;
     TraceS(__FUNC__);
 }
 //---------------------------------------------------------------------------
-// Статья из кодировки клиента в UTF-8, для записи в арию с кодировкой UTF-8
+// Статья из кодировки клиента в UTF-8, для записи в область с кодировкой UTF-8
 static AnsiString __fastcall BodyToUtf8(AnsiString Body, int Mode)
 {
   switch(Mode)
@@ -1461,8 +1461,8 @@ AnsiString asMsgBody;
       break;
     }
   }
-  // Кодировка, в которой пишем в эту арию. Определяется для каждой арии отдельно:
-  // при кросспостинге арии могут быть в разных кодировках.
+  // Кодировка, в которой пишем в эту область. Определяется для каждой области отдельно:
+  // при кросспостинге области могут быть в разных кодировках.
   int iAreaIndex;
   bool bUtf8Area=NewsList->Find(NewsGroup,iAreaIndex) && Areas[iAreaIndex]->IsUtf8();
 #ifdef SHAREWARE

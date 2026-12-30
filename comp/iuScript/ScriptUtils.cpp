@@ -216,8 +216,8 @@ static AnsiString __fastcall Utf8WordToTarget(AnsiString Value, bool ToUtf8)
     return Value;
 }
 
-// ToUtf8=false: результат в CP866, как было всегда. ToUtf8=true: результат в UTF-8,
-// для сообщений в арии с кодировкой UTF-8.
+// ToUtf8=false: результат в CP866. ToUtf8=true: результат в UTF-8,
+// для сообщений в области с кодировкой UTF-8.
 AnsiString __fastcall DecodeMimeHeader(AnsiString value, bool ToUtf8)
 {
     const AnsiString Koi8BinaryHeader = "=?koi8-r?B?";
