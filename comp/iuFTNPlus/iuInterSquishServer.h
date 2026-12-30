@@ -100,11 +100,11 @@ class PACKAGE TiuIssNNTPServerThread : public TiuCustomNNTPServerThread
   bool __fastcall FindArticle(DWORD ANumber);
   void __fastcall Transliterate(TObject* Sender,char* Src,char* Dest,bool ToOEM);
   TiuIssNNTPServer * __fastcall GetISS(void){ return (TiuIssNNTPServer *)Server;};
-  AnsiString __fastcall TryFoundTo(AnsiString Area, AnsiString MsgID);
+  AnsiString __fastcall TryFoundTo(AnsiString Area, AnsiString MsgID, bool ToUtf8);
   int FTranslitMode;
   AnsiString __fastcall OutCharsetName(void);
-  AnsiString __fastcall ToOutCharset(AnsiString S);
-  AnsiString __fastcall EncodeHeader(AnsiString S);
+  AnsiString __fastcall ToOutCharset(AnsiString S, bool SrcUtf8=false);
+  AnsiString __fastcall EncodeHeader(AnsiString S, bool SrcUtf8=false);
 protected:
 
   TAreaInfo * __fastcall GetAreaInfo(int Index);
@@ -281,6 +281,9 @@ private:
   void __fastcall FindUser(void);
   void __fastcall FilterRecord(TDataSet *DataSet, bool &Accept);
   void __fastcall Transliterate(TObject* Sender,char* Src,char* Dest,bool ToOEM);
+  AnsiString __fastcall OutCharsetName(void);
+  AnsiString __fastcall ToOutCharset(AnsiString S, bool SrcUtf8=false);
+  AnsiString __fastcall EncodeHeader(AnsiString S, bool SrcUtf8=false);
 
 protected:
   virtual void __fastcall Prepare(void);

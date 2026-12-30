@@ -149,15 +149,86 @@ AnsiString __fastcall NormalizeUtf8Punctuation(AnsiString utf8Value)
     return ansiValue;
 }
 
-AnsiString __fastcall DecodeMimeHeader(AnsiString value)
+// Убирает с конца строки незавершённую последовательность UTF-8. Такая остаётся,
+// когда текст обрезан по размеру полей From/To/Subj (35 и 71 байт).
+void __fastcall TrimUtf8Tail(char *S)
+{
+    int n = strlen(S);
+    int i = n - 1;
+    while (i >= 0 && n - i <= 4 && ((unsigned char)S[i] & 0xC0) == 0x80)
+        i--;
+    if (i < 0)
+        return;
+    unsigned char c = (unsigned char)S[i];
+    int need = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+    if (n - i < need)
+        S[i] = 0;
+}
+
+// Перекодирует строку из одной кодовой страницы в другую через Unicode.
+// Символы, которых нет в целевой кодировке, заменяются на '?'.
+AnsiString __fastcall RecodeString(AnsiString S, UINT FromCP, UINT ToCP)
+{
+    if (S == "")
+        return S;
+    if (FromCP == CP_UTF8)
+    {
+        S.Unique();
+        TrimUtf8Tail(S.c_str());
+        S.SetLength(strlen(S.c_str()));
+        if (S == "")
+            return S;
+    }
+    int wLen = MultiByteToWideChar(FromCP, 0, S.c_str(), S.Length(), NULL, 0);
+    if (wLen <= 0)
+        return S;
+    wchar_t *wBuf = new wchar_t[wLen];
+    AnsiString Result;
+    try
+    {
+        MultiByteToWideChar(FromCP, 0, S.c_str(), S.Length(), wBuf, wLen);
+        int uLen = WideCharToMultiByte(ToCP, 0, wBuf, wLen, NULL, 0, NULL, NULL);
+        if (uLen > 0)
+        {
+            Result.SetLength(uLen);
+            WideCharToMultiByte(ToCP, 0, wBuf, wLen, Result.c_str(), uLen, NULL, NULL);
+        }
+    }
+    __finally
+    {
+        delete[] wBuf;
+    }
+    return Result;
+}
+
+// Слово заголовка, уже декодированное в UTF-8, приводит к кодировке результата.
+static AnsiString __fastcall Utf8WordToTarget(AnsiString Value, bool ToUtf8)
+{
+    if (ToUtf8)
+        return Value;
+    Value = NormalizeUtf8Punctuation(Value);
+    char* buf = new char[Value.Length() + 1];
+    strcpy(buf, Value.c_str());
+    AnsiToOem(buf, buf);
+    Value = buf;
+    delete[] buf;
+    return Value;
+}
+
+// ToUtf8=false: результат в CP866, как было всегда. ToUtf8=true: результат в UTF-8,
+// для сообщений в арии с кодировкой UTF-8.
+AnsiString __fastcall DecodeMimeHeader(AnsiString value, bool ToUtf8)
 {
     const AnsiString Koi8BinaryHeader = "=?koi8-r?B?";
     const AnsiString Koi8QPHeader = "=?koi8-r?Q?";
     const AnsiString Utf8BinaryHeader = "=?utf-8?B?";
     const AnsiString Utf8QPHeader = "=?utf-8?Q?";
+    const AnsiString Cp1251BinaryHeader = "=?windows-1251?B?";
+    const AnsiString Cp1251QPHeader = "=?windows-1251?Q?";
 
     if (!(AnsiContainsText(value, Koi8BinaryHeader) || AnsiContainsText(value, Koi8QPHeader)
-          || AnsiContainsText(value, Utf8BinaryHeader) || AnsiContainsText(value, Utf8QPHeader)))
+          || AnsiContainsText(value, Utf8BinaryHeader) || AnsiContainsText(value, Utf8QPHeader)
+          || AnsiContainsText(value, Cp1251BinaryHeader) || AnsiContainsText(value, Cp1251QPHeader)))
     {
         return value;
     }
@@ -182,6 +253,8 @@ AnsiString __fastcall DecodeMimeHeader(AnsiString value)
             KOI2OEM(buf, buf);
             decodedString = buf;
             delete[] buf;
+            if (ToUtf8)
+                decodedString = RecodeString(decodedString, 866, CP_UTF8);
         }
         else if(AnsiStartsText(Koi8QPHeader, encodedString))
         {
@@ -191,26 +264,28 @@ AnsiString __fastcall DecodeMimeHeader(AnsiString value)
             KOI2OEM(buf, buf);
             decodedString = buf;
             delete[] buf;
+            if (ToUtf8)
+                decodedString = RecodeString(decodedString, 866, CP_UTF8);
         }
         else if (AnsiStartsText(Utf8BinaryHeader, encodedString))
         {
             decodedString = DecodeBase64Value(encodedString, Utf8BinaryHeader.Length());
-            decodedString = NormalizeUtf8Punctuation(decodedString);
-            char* buf = new char[decodedString.Length() + 1];
-            strcpy(buf, decodedString.c_str());
-            AnsiToOem(buf, buf);
-            decodedString = buf;
-            delete[] buf;
+            decodedString = Utf8WordToTarget(decodedString, ToUtf8);
         }
         else if (AnsiStartsText(Utf8QPHeader, encodedString))
         {
             decodedString = DecodeQuotedPrintableValue(encodedString, Utf8QPHeader.Length());
-            decodedString = NormalizeUtf8Punctuation(decodedString);
-            char* buf = new char[decodedString.Length() + 1];
-            strcpy(buf, decodedString.c_str());
-            AnsiToOem(buf, buf);
-            decodedString = buf;
-            delete[] buf;
+            decodedString = Utf8WordToTarget(decodedString, ToUtf8);
+        }
+        else if (AnsiStartsText(Cp1251BinaryHeader, encodedString))
+        {
+            decodedString = DecodeBase64Value(encodedString, Cp1251BinaryHeader.Length());
+            decodedString = Utf8WordToTarget(RecodeString(decodedString, 1251, CP_UTF8), ToUtf8);
+        }
+        else if (AnsiStartsText(Cp1251QPHeader, encodedString))
+        {
+            decodedString = DecodeQuotedPrintableValue(encodedString, Cp1251QPHeader.Length());
+            decodedString = Utf8WordToTarget(RecodeString(decodedString, 1251, CP_UTF8), ToUtf8);
         }
         else
         {

@@ -90,6 +90,16 @@ __fastcall TAreaInfo::TAreaInfo()
     Group=IsPassthru=MaxCount=MaxAge=0;
 }
 
+// Нужно ли писать в эту арию в UTF-8. Явный ключ из Areas.cfg важнее соглашения
+// об имени арии; проверяем настоящий тэг FTN, а не имя, замаскированное mask.ini.
+bool __fastcall TAreaInfo::IsUtf8(void)
+{
+    if(Charset!="")
+        return Charset=="UTF-8";
+    AnsiString asTag=Tag.UpperCase();
+    return asTag.Pos("UTF8")>0 || asTag.Pos("UTF-8")>0;
+}
+
 AnsiString __fastcall TAreaInfo::getExternalName(AnsiString tagName,AnsiString GroupName)
 {
     AnsiString OutName;
@@ -585,10 +595,10 @@ char * __fastcall GetNextWord(char* &pcLine)
 {
 char *pcResult=pcLine;
   while(*pcLine>32) pcLine++; //пропускаем текущее слово...
-  *(pcLine++)='\0';           //...и ставим в конце него '0'
-  while(*pcLine<33)  //пропускаем возможные пробелы, устанавливая таким
-    if(!*(++pcLine)) //образом указатель на начало следующего слова
-      break;
+  if(*pcLine) //за концом строки в буфере лежит хвост предыдущей, более длинной строки
+    *(pcLine++)='\0';           //...и ставим в конце него '0'
+  while(*pcLine && *pcLine<33)  //пропускаем возможные пробелы, устанавливая таким
+    pcLine++; //образом указатель на начало следующего слова
   return pcResult;
 }
 //---------------------------------------------------------------------------
@@ -602,10 +612,10 @@ char *pcResult=pcLine;
     while(*pcLine && (*pcLine!='"')) pcLine++;
 //    if(*pcLine=='"')pcLine++;
   }
-  *(pcLine++)='\0';           //...и ставим в конце него '0'
-  while(*pcLine<33)  //пропускаем возможные пробелы, устанавливая таким
-    if(!*(++pcLine)) //образом указатель на начало следующего слова
-      break;
+  if(*pcLine) //за концом строки в буфере лежит хвост предыдущей, более длинной строки
+    *(pcLine++)='\0';           //...и ставим в конце него '0'
+  while(*pcLine && *pcLine<33)  //пропускаем возможные пробелы, устанавливая таким
+    pcLine++; //образом указатель на начало следующего слова
   return pcResult;
 }
 //---------------------------------------------------------------------------
@@ -631,6 +641,18 @@ char *pcCurrent;
   }
   while(*(pcCurrent=GetNextWord2(pcLine)))
   {
+    // Кодировка арии, формат как у &Charset в Users.cfg. ParToss и GoldEd этот
+    // ключ игнорируют. В строке он должен стоять до первого "-$": всё, что
+    // после него, менеджер арий ParToss при изменении строки создаёт заново.
+    if(pcCurrent[0]=='&')
+    {
+      AnsiString asCharset=AnsiString(pcCurrent+1);
+      if(!AnsiCompareText(asCharset,"UTF8") || !AnsiCompareText(asCharset,"UTF-8"))
+        Area->Charset="UTF-8";
+      else if(!AnsiCompareText(asCharset,"OEM"))
+        Area->Charset="CP866";
+      continue;
+    }
     if(!strcmp(pcCurrent,"-$") )
       Area->Format=afSquish;
     if(!strcmp(pcCurrent,"-j") )

@@ -79,6 +79,7 @@ public:
   __property unsigned int MsgNo[unsigned int Index]={read=GetMsgNo};
   virtual void __fastcall MoveTo(int RecordNumber, bool Exist=true);
   virtual bool __fastcall FindByMsgNom(unsigned int MsgNom);
+  virtual bool __fastcall IsActiveRecordUtf8(void);
 __published:
 //	__property Filter;
 	__property Filtered;
@@ -361,6 +362,7 @@ protected:
 
 public:
   __fastcall TMsgBase(TComponent* Owner);
+  virtual bool __fastcall IsActiveRecordUtf8(void);
  __fastcall ~TMsgBase(void);
 
 __published:

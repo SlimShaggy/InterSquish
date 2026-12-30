@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <log.h>
 #include "FTNMsg.h"
+#include "scriptUtils.h"
 #pragma package(smart_init)
 //---------------------------------------------------------------------------
 /*
@@ -202,6 +203,7 @@ __fastcall TCustomFTNMsg::TCustomFTNMsg(TComponent* Owner)
   FKludges=new TKludges;
   FVias=new TKludges;
   FSeenBys=new TKludges;
+  Utf8=false;
 }
 //---------------------------------------------------------------------------
 __fastcall TCustomFTNMsg::~TCustomFTNMsg()
@@ -295,12 +297,16 @@ void __fastcall TCustomFTNMsg::SetFromName(AnsiString Value)
 {
   strncpy(FHeader->FromUser,Value.c_str(),35);
   FHeader->FromUser[35]=0;
+  if(Utf8)
+    TrimUtf8Tail(FHeader->FromUser);
 }
 //---------------------------------------------------------------------------
 void __fastcall TCustomFTNMsg::SetToName(AnsiString Value)
 {
   strncpy(FHeader->ToUser,Value.c_str(),35);
   FHeader->ToUser[35]=0;
+  if(Utf8)
+    TrimUtf8Tail(FHeader->ToUser);
 }
 //---------------------------------------------------------------------------
 AnsiString __fastcall TCustomFTNMsg::GetToName(void)
@@ -312,6 +318,8 @@ void __fastcall TCustomFTNMsg::SetSubject(AnsiString Value)
 {
   strncpy(FHeader->Subject,Value.c_str(),71);
   FHeader->Subject[71]=0;
+  if(Utf8)
+    TrimUtf8Tail(FHeader->Subject);
 }
 //---------------------------------------------------------------------------
 void __fastcall TCustomFTNMsg::Clear(void)

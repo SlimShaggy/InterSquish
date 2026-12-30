@@ -407,6 +407,47 @@ TAreaInfo * __fastcall TiuIssNNTPServerThread::GetAreaInfo(int Index)
     return (TAreaInfo *)NewsList->Objects[Index];
 }
 //---------------------------------------------------------------------------
+// »м€ кодировки клиента (FTranslitMode) дл€ заголовков MIME
+static AnsiString __fastcall CharsetNameForMode(int Mode)
+{
+  switch(Mode)
+  {
+    case 0:  return "koi8-r";
+    case 1:  return "windows-1251";
+    case 3:  return "utf-8";
+    default: return "cp866";
+  }
+}
+//---------------------------------------------------------------------------
+// ѕриводит текст сообщени€ к кодировке клиента. “екст из сообщени€ в CP866 к этому
+// моменту уже прошЄл Transliterate, кроме режима UTF-8: его получаем из CP866 здесь
+// (через CP866, т.к. в CP1251 тер€етс€ псевдографика). —ообщение с "CHRS: UTF-8 4"
+// хранитс€ нетронутым, поэтому перекодируетс€ здесь дл€ любого режима.
+static AnsiString __fastcall RecodeForClient(AnsiString S, int Mode, bool SrcUtf8)
+{
+  if(S=="")
+    return S;
+  if(!SrcUtf8)
+    return Mode==3 ? RecodeString(S,866,CP_UTF8) : S;
+  switch(Mode)
+  {
+    case 3:
+      S.Unique();
+      TrimUtf8Tail(S.c_str());
+      S.SetLength(strlen(S.c_str()));
+      return S;
+    case 1:
+      return RecodeString(S,CP_UTF8,CP_ACP);
+    case 0:
+      S=RecodeString(S,CP_UTF8,866);
+      S.Unique();
+      OEM2KOI(S.c_str(),S.c_str());
+      return S;
+    default:
+      return RecodeString(S,CP_UTF8,866);
+  }
+}
+//---------------------------------------------------------------------------
 void __fastcall TiuIssNNTPServerThread::Transliterate(TObject* Sender,char* Src,char* Dest,bool ToOEM)
 {
   switch(FTranslitMode)
@@ -425,45 +466,17 @@ void __fastcall TiuIssNNTPServerThread::Transliterate(TObject* Sender,char* Src,
 //---------------------------------------------------------------------------
 AnsiString __fastcall TiuIssNNTPServerThread::OutCharsetName(void)
 {
-  switch(FTranslitMode)
-  {
-    case 0:  return "koi8-r";
-    case 1:  return "windows-1251";
-    case 3:  return "utf-8";
-    default: return "cp866";
-  }
+  return CharsetNameForMode(FTranslitMode);
 }
 //---------------------------------------------------------------------------
-AnsiString __fastcall TiuIssNNTPServerThread::ToOutCharset(AnsiString S)
+AnsiString __fastcall TiuIssNNTPServerThread::ToOutCharset(AnsiString S, bool SrcUtf8)
 {
-  // ƒл€ UTF-8 перекодируем напр€мую из CP866: через CP1251 тер€етс€ псевдографика
-  if(FTranslitMode!=3 || S=="")
-    return S;
-  int wLen=MultiByteToWideChar(866,0,S.c_str(),S.Length(),NULL,0);
-  if(wLen<=0)
-    return S;
-  wchar_t *wBuf=new wchar_t[wLen];
-  AnsiString Result;
-  try
-  {
-    MultiByteToWideChar(866,0,S.c_str(),S.Length(),wBuf,wLen);
-    int uLen=WideCharToMultiByte(CP_UTF8,0,wBuf,wLen,NULL,0,NULL,NULL);
-    if(uLen>0)
-    {
-      Result.SetLength(uLen);
-      WideCharToMultiByte(CP_UTF8,0,wBuf,wLen,Result.c_str(),uLen,NULL,NULL);
-    }
-  }
-  __finally
-  {
-    delete[] wBuf;
-  }
-  return Result;
+  return RecodeForClient(S,FTranslitMode,SrcUtf8);
 }
 //---------------------------------------------------------------------------
-AnsiString __fastcall TiuIssNNTPServerThread::EncodeHeader(AnsiString S)
+AnsiString __fastcall TiuIssNNTPServerThread::EncodeHeader(AnsiString S, bool SrcUtf8)
 {
-  return RecodeLine(ToOutCharset(S), OutCharsetName());
+  return RecodeLine(ToOutCharset(S,SrcUtf8), OutCharsetName());
 }
 //---------------------------------------------------------------------------
 bool __fastcall TiuIssNNTPServerThread::FindArticle(DWORD ANumber)
@@ -509,18 +522,19 @@ bool __fastcall TiuIssNNTPServerThread::PrepareHeader(TArticleHeader &AHeader)
     return Result;
   AnsiString KludgesLine=AnsiString(((TFTNBaseRecord*)(FSquishBase->ActiveRecordBuf))->Kludges);
   TKludges Kludges(KludgesLine);
-  AHeader.asSubj=EncodeHeader(FSquishBase->FieldByName("Subj")->AsString);
-  AHeader.asFrom="\"" + EncodeHeader(FSquishBase->FieldByName("From")->AsString)+"\" <";
+  bool bUtf8=FSquishBase->IsActiveRecordUtf8();
+  AHeader.asSubj=EncodeHeader(FSquishBase->FieldByName("Subj")->AsString,bUtf8);
+  AHeader.asFrom="\"" + EncodeHeader(FSquishBase->FieldByName("From")->AsString,bUtf8)+"\" <";
   if (Kludges.REPLYADDR!="")
   {
      int posLt = Kludges.REPLYADDR.Pos("<");
      int posGt = Kludges.REPLYADDR.Pos(">");
      if (posLt == 0 || posGt == 0 || posGt <= posLt)
      {
-        AHeader.asFrom+=ToOutCharset(Kludges.REPLYADDR)+">";
+        AHeader.asFrom+=ToOutCharset(Kludges.REPLYADDR,bUtf8)+">";
      } else
      {
-        AHeader.asFrom+=ToOutCharset(Kludges.REPLYADDR.SubString(posLt + 1, posGt - posLt - 1))+">";
+        AHeader.asFrom+=ToOutCharset(Kludges.REPLYADDR.SubString(posLt + 1, posGt - posLt - 1),bUtf8)+">";
      }
   }else
   {
@@ -528,7 +542,7 @@ bool __fastcall TiuIssNNTPServerThread::PrepareHeader(TArticleHeader &AHeader)
     if(Kludges.KludgeByName("RFC-From:")->AsString !="") //есть постинг через гейт
     {
         asFromAcc=Kludges.KludgeByName("RFC-From:")->AsString.Trim();
-        AHeader.asFrom=ToOutCharset(asFromAcc);
+        AHeader.asFrom=ToOutCharset(asFromAcc,bUtf8);
     }else
     {
         for(char *Ptr=asFromAcc.c_str();*Ptr;Ptr++)
@@ -911,6 +925,7 @@ TStringList *slText=new TStringList();
 //FiCurrentArticle=FSquishBase->FieldByName("MsgID")->AsInteger;
       TraceS(__FUNC__);
       TKludges Kludges(asKludges);
+      bool bUtf8=FSquishBase->IsActiveRecordUtf8();
       slKluges->Text=asKludges;
   TraceS(__FUNC__);
         TKludges *FtnKludges=new TKludges(asKludges);
@@ -999,16 +1014,16 @@ TStringList *slText=new TStringList();
       }else  FCurrentArticle+="Path: "+ClientSocket->LocalHost+"!not-for-mail\r\n";
 
       FCurrentArticle+="Distribution: fido7"+AnsiString("\r\n");
-      FCurrentArticle+="From: \""+EncodeHeader(FSquishBase->FieldByName("From")->AsString)+"\" <";
+      FCurrentArticle+="From: \""+EncodeHeader(FSquishBase->FieldByName("From")->AsString,bUtf8)+"\" <";
       //if(Kludges.REPLYADDR!="")
       if (Kludges.REPLYADDR!="")
       {
          int posLt = Kludges.REPLYADDR.Pos("<");
          int posGt = Kludges.REPLYADDR.Pos(">");
          if (posLt == 0 || posGt == 0 || posGt <= posLt) {
-            FCurrentArticle+=ToOutCharset(Kludges.REPLYADDR)+">";
+            FCurrentArticle+=ToOutCharset(Kludges.REPLYADDR,bUtf8)+">";
          } else {
-            FCurrentArticle+=ToOutCharset(Kludges.REPLYADDR.SubString(posLt + 1, posGt - posLt - 1))+">";
+            FCurrentArticle+=ToOutCharset(Kludges.REPLYADDR.SubString(posLt + 1, posGt - posLt - 1),bUtf8)+">";
          }
       } else {
         AnsiString asFromAcc=FSquishBase->FieldByName("From")->AsString.Trim();
@@ -1016,7 +1031,7 @@ TStringList *slText=new TStringList();
         if(Kludges.KludgeByName("RFC-From:")->AsString !="") //есть постинг через гейт
         {
             asFromAcc=Kludges.KludgeByName("RFC-From:")->AsString.Trim();
-            FCurrentArticle+="From: "+ToOutCharset(asFromAcc);
+            FCurrentArticle+="From: "+ToOutCharset(asFromAcc,bUtf8);
         }else
         {
             for(char *Ptr=asFromAcc.c_str();*Ptr;Ptr++)
@@ -1030,9 +1045,9 @@ TStringList *slText=new TStringList();
       }
         TraceS(__FUNC__);
         FCurrentArticle+="\r\n";
-      FCurrentArticle+="X-Comment-To: "+EncodeHeader(FSquishBase->FieldByName("To")->AsString)+"\r\n";
+      FCurrentArticle+="X-Comment-To: "+EncodeHeader(FSquishBase->FieldByName("To")->AsString,bUtf8)+"\r\n";
       FCurrentArticle+="Newsgroups: "+SelectedGroup->Tag+"\r\n";
-      FCurrentArticle+="Subject: "+EncodeHeader(FSquishBase->FieldByName("Subj")->AsString)+"\r\n";
+      FCurrentArticle+="Subject: "+EncodeHeader(FSquishBase->FieldByName("Subj")->AsString,bUtf8)+"\r\n";
 FCurrentArticleMessageId=MSGID2MessageId(Kludges.MSGID);
       FCurrentArticle+="Message-ID: "+FCurrentArticleMessageId+"\r\n";
       FCurrentArticle+="Date: "+FSquishBase->FieldByName("FTSC_date")->AsString;
@@ -1052,7 +1067,7 @@ FCurrentArticleMessageId=MSGID2MessageId(Kludges.MSGID);
       FCurrentArticle+="Content-Type: text/plain; charset="+OutCharsetName()+"\r\n";
       FCurrentArticle+="Content-Transfer-Encoding: 8bit\r\n";
       //FCurrentArticle+="X-FTN-MSGID: "+Kludges.MSGID+"\r\n";
-      FCurrentArticle+=ToOutCharset(slPath->Text);
+      FCurrentArticle+=ToOutCharset(slPath->Text,bUtf8);
       /*
       удалить из остальных клуджей клудж path
       */
@@ -1062,9 +1077,9 @@ FCurrentArticleMessageId=MSGID2MessageId(Kludges.MSGID);
       {
         if(slRFCKluges->Strings[0].LowerCase().Pos("path")>0) slRFCKluges->Delete(0); //удалить path: он-по-идее идет первым в списке
       }
-      FCurrentArticle+=ToOutCharset(slRFCKluges->Text);
+      FCurrentArticle+=ToOutCharset(slRFCKluges->Text,bUtf8);
     FCurrentArticleHeader=FCurrentArticle+"\r\n.";
-    FCurrentArticleBody=ToOutCharset(slText->Text)+"\r\n.";
+    FCurrentArticleBody=ToOutCharset(slText->Text,bUtf8)+"\r\n.";
       FCurrentArticle+="\r\n"+FCurrentArticleBody;
   TraceS(__FUNC__);
   }
@@ -1150,7 +1165,9 @@ AnsiString __fastcall ExtactREPLY(AnsiString References)
   return Addr.AsString+" "+Stamp;
 }
 //---------------------------------------------------------------------------
-AnsiString __fastcall TiuIssNNTPServerThread::TryFoundTo(AnsiString Area,AnsiString MsgID)
+// »м€ возвращаетс€ в кодировке арии, куда пишем (ToUtf8), независимо от того,
+// в какой кодировке найденное сообщение.
+AnsiString __fastcall TiuIssNNTPServerThread::TryFoundTo(AnsiString Area,AnsiString MsgID,bool ToUtf8)
 {
   TraceS(__FUNC__);
   AnsiString Result="";
@@ -1196,7 +1213,17 @@ TFTNDataSet *SqBase=NULL;
             )
             {
               Result=SqBase->FieldByName("From")->AsString;
-              CharToOem(Result.c_str(),Result.c_str());
+              if(SqBase->IsActiveRecordUtf8())
+              {
+                if(!ToUtf8)
+                  Result=RecodeString(Result,CP_UTF8,866);
+              }
+              else
+              {
+                CharToOem(Result.c_str(),Result.c_str());
+                if(ToUtf8)
+                  Result=RecodeString(Result,866,CP_UTF8);
+              }
             }
 //        SqBase->FieldByName("Kludges")->AsString;
           }
@@ -1262,7 +1289,8 @@ int iBeginFieldContent;
       }
       else if(IsField(asFieldLine,"From:"))
       {
-        TFTNAddress tmp(asFieldContent);
+        // ƒл€ арии в UTF-8 декодируем заранее: сам TFTNAddress декодирует им€ в CP866
+        TFTNAddress tmp(Msg->Utf8 ? DecodeMimeHeader(asFieldContent,true) : asFieldContent);
         Msg->FromName=tmp.UserName!="" ? tmp.UserName : tmp.Account;
 //        Msg->Kludges->KludgeByName("RFC-From:")->AsString=asFromName;
         if(UserInfo)
@@ -1284,12 +1312,12 @@ int iBeginFieldContent;
       }
       else if(IsField(asFieldLine,"To:"))
       {
-        TFTNAddress tmp(asFieldContent);
+        TFTNAddress tmp(Msg->Utf8 ? DecodeMimeHeader(asFieldContent,true) : asFieldContent);
         Msg->ToName=tmp.UserName!="" ? tmp.UserName : tmp.Account;
       }
       else if(((Msg->ToName=="") || (Msg->ToName=="All")) && IsField(asFieldLine,"X-Comment-To:"))
       {
-        Msg->ToName=DecodeMimeHeader(asFieldContent);
+        Msg->ToName=DecodeMimeHeader(asFieldContent,Msg->Utf8);
       }
       else if(IsField(asFieldLine,"X-FTN-Origin:"))
       {
@@ -1298,7 +1326,7 @@ int iBeginFieldContent;
       else if(IsField(asFieldLine,"Subject:"))
       {
 
-        asFieldContent = DecodeMimeHeader(asFieldContent);
+        asFieldContent = DecodeMimeHeader(asFieldContent,Msg->Utf8);
 
         if (asFieldContent.Length()>72)
         {
@@ -1334,6 +1362,24 @@ int iBeginFieldContent;
 
 
     TraceS(__FUNC__);
+}
+//---------------------------------------------------------------------------
+// —тать€ из кодировки клиента в UTF-8, дл€ записи в арию с кодировкой UTF-8
+static AnsiString __fastcall BodyToUtf8(AnsiString Body, int Mode)
+{
+  switch(Mode)
+  {
+    case 0://KOI8
+      Body.Unique();
+      KOI2OEM(Body.c_str(),Body.c_str());
+      return RecodeString(Body,866,CP_UTF8);
+    case 1://ANSI
+      return RecodeString(Body,CP_ACP,CP_UTF8);
+    case 3://UTF-8
+      return Body;
+    default://OEM
+      return RecodeString(Body,866,CP_UTF8);
+  }
 }
 //---------------------------------------------------------------------------
 bool __fastcall TiuIssNNTPServerThread::DoSaveArticle(AnsiString NewsGroup, AnsiString Body)
@@ -1415,6 +1461,10 @@ AnsiString asMsgBody;
       break;
     }
   }
+  //  одировка, в которой пишем в эту арию. ќпредел€етс€ дл€ каждой арии отдельно:
+  // при кросспостинге арии могут быть в разных кодировках.
+  int iAreaIndex;
+  bool bUtf8Area=NewsList->Find(NewsGroup,iAreaIndex) && Areas[iAreaIndex]->IsUtf8();
 #ifdef SHAREWARE
   if(ISS->Tag<18)
   {
@@ -1422,6 +1472,9 @@ AnsiString asMsgBody;
   // Use charset from Content-Type if found, otherwise fall back to
   // the user-configured FTranslitMode.
   int mode = (DetectedTranslitMode != -1) ? DetectedTranslitMode : FTranslitMode;
+  if(bUtf8Area)
+    Body = BodyToUtf8(Body, mode);
+  else
   switch(mode)
   {
     case 0://KOI8
@@ -1460,6 +1513,7 @@ AnsiString asMsgBody;
 #endif
   //N2H(Body.c_str(),Body.c_str());
 TFTNMsg *Msg=new TFTNMsg(NULL);
+  Msg->Utf8=bUtf8Area;
 
 
   Msg->Kludges->KludgeByName("AREA:")->AsString=this->SelectedGroup->getInternalName(NewsGroup.UpperCase(),NULL,UserInfo);
@@ -1483,7 +1537,7 @@ TFTNMsg *Msg=new TFTNMsg(NULL);
 //#else
   Msg->Kludges->KludgeByName("PID:")->AsString=VI_THIS_EXE.InternalName+" "+VI_THIS_EXE.ProductVersion+" Free";
 //#endif
-  Msg->Kludges->KludgeByName("CHRS:")->AsString="CP866 2";
+  Msg->Kludges->KludgeByName("CHRS:")->AsString=AnsiString(bUtf8Area ? "UTF-8 4" : "CP866 2");
   Msg->Kludges->KludgeByName("TZUTC:")->AsString=LocalTZUTC();
   Msg->Kludges->KludgeByName("NNTP-Posting-Host:")->AsString=ClientSocket->LocalHost;
   Msg->ToName="All";
@@ -1538,7 +1592,7 @@ TFTNMsg *Msg=new TFTNMsg(NULL);
 
   if(((Msg->ToName=="")||(Msg->ToName=="All"))&&(Msg->Kludges->KludgeByName("REPLY:")->AsString!="")&& (ISS->TryFoundTo))
   {
-    AnsiString asFoundTo=TryFoundTo(Msg->Kludges->KludgeByName("AREA:")->AsString,Msg->Kludges->KludgeByName("REPLY:")->AsString);
+    AnsiString asFoundTo=TryFoundTo(Msg->Kludges->KludgeByName("AREA:")->AsString,Msg->Kludges->KludgeByName("REPLY:")->AsString,bUtf8Area);
     if(asFoundTo!="")
       Msg->ToName=asFoundTo;
   }
@@ -1546,13 +1600,14 @@ TFTNMsg *Msg=new TFTNMsg(NULL);
   TraceS(__FUNC__);
   Msg->InvalidateOldTechInfo();
 
+    // TearLine и Origin заданы в is.cfg, он в CP866
     if (ISS->TearLine!="")
     {
-        Msg->Tearline=ISS->TearLine;
+        Msg->Tearline=bUtf8Area ? RecodeString(ISS->TearLine,866,CP_UTF8) : AnsiString(ISS->TearLine);
     }
   if (Msg->Origin == "") {
      if(ISS->Origin!="")
-       Msg->Origin=ISS->Origin;
+       Msg->Origin=bUtf8Area ? RecodeString(ISS->Origin,866,CP_UTF8) : AnsiString(ISS->Origin);
      else
        Msg->Origin="Default InterSquish Origin";
   }
@@ -2435,6 +2490,21 @@ void __fastcall TiuIssPOP3ServerThread::Transliterate(TObject* Sender,char* Src,
   }
 }
 //---------------------------------------------------------------------------
+AnsiString __fastcall TiuIssPOP3ServerThread::OutCharsetName(void)
+{
+  return CharsetNameForMode(FTranslitMode);
+}
+//---------------------------------------------------------------------------
+AnsiString __fastcall TiuIssPOP3ServerThread::ToOutCharset(AnsiString S, bool SrcUtf8)
+{
+  return RecodeForClient(S,FTranslitMode,SrcUtf8);
+}
+//---------------------------------------------------------------------------
+AnsiString __fastcall TiuIssPOP3ServerThread::EncodeHeader(AnsiString S, bool SrcUtf8)
+{
+  return RecodeLine(ToOutCharset(S,SrcUtf8), OutCharsetName());
+}
+//---------------------------------------------------------------------------
 AnsiString __fastcall TiuIssPOP3ServerThread::RetriveMsg(int MsgNo)
 {
 AnsiString RMsg="";
@@ -2450,6 +2520,7 @@ bool IsAttach;
         IsAttach=FMsgBase->FieldByName("Attr")->AsInteger & 16;
         AnsiString asKludges=AnsiString(((TMsgRecord*)(FMsgBase->ActiveRecordBuf))->Kludges);
         TKludges Kludges(asKludges);
+        bool bUtf8=FMsgBase->IsActiveRecordUtf8();
         slKluges->Text=asKludges;
   /*
         for(int i=0;i<slKluges->Count;i++)
@@ -2467,6 +2538,14 @@ bool IsAttach;
           for(int i=0;i<FtnKludges->KludgeList->Count;i++)
           {
             KludgeName=FtnKludges->KludgeList->Items[i]->Name;
+            // MIME-заголовки формируем сами, в соответствии с выдаваемой кодировкой
+            asTemp=KludgeName;
+            if(asTemp!="" && asTemp[asTemp.Length()]==':')
+                asTemp=asTemp.SubString(1,asTemp.Length()-1);
+            if(!AnsiCompareText(asTemp,"RFC-MIME-Version")
+                || !AnsiCompareText(asTemp,"RFC-Content-Type")
+                || !AnsiCompareText(asTemp,"RFC-Content-Transfer-Encoding"))
+                continue;
             if(KludgeName!="" && KludgeName.Pos("RFC-")!=0
               && AnsiCompareText(KludgeName,"RFC-Newsgroups:")
               && AnsiCompareText(KludgeName,"RFC-Date:")
@@ -2513,9 +2592,9 @@ bool IsAttach;
             slText->Delete(slText->Count-1);
           }
         }
-        RMsg+="From: \""+RecodeLine(FMsgBase->FieldByName("From")->AsString)+"\" <";
+        RMsg+="From: \""+EncodeHeader(FMsgBase->FieldByName("From")->AsString,bUtf8)+"\" <";
         if(Kludges.REPLYADDR!="")
-          RMsg+=Kludges.REPLYADDR;
+          RMsg+=ToOutCharset(Kludges.REPLYADDR,bUtf8);
         else
         {
         AnsiString asFromAcc=FMsgBase->FieldByName("From")->AsString.Trim();
@@ -2529,14 +2608,14 @@ bool IsAttach;
           RMsg+=asFromAcc+"@"+ExtractFTNAddr(Kludges.MSGID);
         }
         RMsg+=">\r\n";
-        RMsg+="To: "+RecodeLine(FMsgBase->FieldByName("To")->AsString.Trim())+"\r\n";
+        RMsg+="To: "+EncodeHeader(FMsgBase->FieldByName("To")->AsString.Trim(),bUtf8)+"\r\n";
         if(IsAttach)
         {
-          RMsg+="Subject: "+RecodeLine(ExtractFileName(FMsgBase->FieldByName("Subj")->AsString))+"\r\n";
+          RMsg+="Subject: "+EncodeHeader(ExtractFileName(FMsgBase->FieldByName("Subj")->AsString),bUtf8)+"\r\n";
         }
         else
         {
-          RMsg+="Subject: "+RecodeLine(FMsgBase->FieldByName("Subj")->AsString)+"\r\n";
+          RMsg+="Subject: "+EncodeHeader(FMsgBase->FieldByName("Subj")->AsString,bUtf8)+"\r\n";
         }
         RMsg+="Message-ID: "+MSGID2MessageId(Kludges.MSGID)+"\r\n";
         RMsg+="Date: "+FMsgBase->FieldByName("FTSC_date")->AsString;
@@ -2551,11 +2630,14 @@ bool IsAttach;
           RMsg+="References: "+MSGID2MessageId(asReference)+"\r\n";
 
         RMsg+="Lines: "+AnsiString(slText->Count)+"\r\n";
-        RMsg+=slRFCKluges->Text;
-        RMsg+=slPath->Text;
+        RMsg+="MIME-Version: 1.0\r\n";
+        RMsg+="Content-Type: text/plain; charset="+OutCharsetName()+"\r\n";
+        RMsg+="Content-Transfer-Encoding: 8bit\r\n";
+        RMsg+=ToOutCharset(slRFCKluges->Text,bUtf8);
+        RMsg+=ToOutCharset(slPath->Text,bUtf8);
   //      RMsg+=slKluges->Text;
 
-        RMsg+="\r\n"+slText->Text;
+        RMsg+="\r\n"+ToOutCharset(slText->Text,bUtf8);
         if(IsAttach)
         {
           IncludeAttachAsUUE(RMsg,FMsgBase->FieldByName("Subj")->AsString);

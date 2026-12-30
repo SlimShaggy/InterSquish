@@ -130,12 +130,14 @@ class TAreaInfo: public TObject
     int MaxCount;
     int MaxAge;
     bool IsPassthru;
+    AnsiString Charset; //кодировка, явно заданная в Areas.cfg: "", "UTF-8" или "CP866"
 
     __fastcall TAreaInfo();
 
     AnsiString __fastcall getInternalName(AnsiString /*postingName*/, AnsiString , TUserInfo &);
     AnsiString __fastcall getExternalName(AnsiString /*tagName*/, AnsiString);
     bool __fastcall isPosting(TIniFile *,TUserInfo &, AnsiString );
+    bool __fastcall IsUtf8(void);
 };
 
 

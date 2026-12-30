@@ -70,6 +70,32 @@ TFTNAddress Address(cPart1);
   return asResult;
 }
 //---------------------------------------------------------------------------
+// Есть ли в кладжах "CHRS: UTF-8 4". Всё остальное, в том числе отсутствие
+// кладжа, считается CP866. Кладжи - ASCII, поэтому результат не зависит от того,
+// прошёл ли блок перекодировку для клиента.
+bool __fastcall IsUtf8Kludges(const char *Kludges)
+{
+  if(!Kludges)
+    return false;
+  for(const char *p=strchr(Kludges,'\x1');p;p=strchr(p+1,'\x1'))
+  {
+    if(strnicmp(p+1,"CHRS:",5))
+      continue;
+    p+=6;
+    while(*p==' ' || *p=='\t')
+      p++;
+    if(strnicmp(p,"UTF-8",5))
+      return false;
+    p+=5;
+    if(*p!=' ' && *p!='\t')
+      return false;
+    while(*p==' ' || *p=='\t')
+      p++;
+    return *p=='4' && (unsigned char)p[1]<=' ';
+  }
+  return false;
+}
+//---------------------------------------------------------------------------
 AnsiString __fastcall ExtractFTNAddr(AnsiString MSGID)
 {
   TraceS(__FUNC__);

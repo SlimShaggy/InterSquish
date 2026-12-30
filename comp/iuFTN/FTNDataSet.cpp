@@ -528,9 +528,23 @@ char *cpBuffer=GetActiveRecBuf();
   return cpBuffer ? *((int*)(cpBuffer+FBookmarkOfs)):0;
 }
 //---------------------------------------------------------------------------
+// Текущее сообщение помечено как "CHRS: UTF-8 4"
+bool __fastcall TFTNDataSet::IsActiveRecordUtf8(void)
+{
+  char *RecBuf=GetActiveRecBuf();
+  return RecBuf && IsUtf8Kludges(((TFTNBaseRecord *)RecBuf)->Kludges);
+}
+//---------------------------------------------------------------------------
 int __fastcall TFTNDataSet::Translate(char * Src, char * Dest, bool ToOem)
 {
 TraceS(__FUNC__);
+  // Поля From/To/Subj сообщения в UTF-8 отдаём как есть, перекодирует их сервер
+  if(!ToOem && IsActiveRecordUtf8())
+  {
+    if(Src!=Dest)
+      strcpy(Dest,Src);
+    return 0;
+  }
   if(FTransliterate)
     FTransliterate(this,Src,Dest,ToOem);
   else
@@ -548,6 +562,13 @@ bool __fastcall TFTNDataSet::FindByMsgNom(unsigned int MsgNom)
 //---------------------------------------------------------------------------
 //---------------------------------------------------------------------------
 //---------------------------------------------------------------------------
+//---------------------------------------------------------------------------
+// У TMsgRecord другая структура, чем у TFTNBaseRecord
+bool __fastcall TMsgBase::IsActiveRecordUtf8(void)
+{
+  char *RecBuf=GetActiveRecBuf();
+  return RecBuf && IsUtf8Kludges(((TMsgRecord *)RecBuf)->Kludges);
+}
 //---------------------------------------------------------------------------
 __fastcall TMsgBase::TMsgBase(TComponent* Owner)
 :TFTNDataSet(Owner)
@@ -808,10 +829,14 @@ TraceS(__FUNC__);
             MsgRecord->MsgSize=FileRead(iMsg,MsgBuf,iBodySize);
             MsgBuf[MsgRecord->MsgSize]=0;
             TraceS(__FUNC__);
-            if(OnTransliterate)
-              OnTransliterate(this, MsgBuf, MsgBuf, false);
-            else
-              OemToChar(MsgBuf, MsgBuf);
+            // Сообщение в UTF-8 не трогаем, перекодирует его сервер при выдаче
+            if(!IsUtf8Kludges(MsgBuf))
+            {
+              if(OnTransliterate)
+                OnTransliterate(this, MsgBuf, MsgBuf, false);
+              else
+                OemToChar(MsgBuf, MsgBuf);
+            }
             FreeMem(MsgRecord->Kludges);//Удаляем старое
             MsgRecord->Kludges=MsgBuf;
             MsgRecord->Text=FoundBeginText(MsgBuf);
@@ -1420,10 +1445,15 @@ TraceS(__FUNC__);
         SquishRecord->Kludges[SquishRecord->SqHdr.clen]=0;
 
 TraceS(__FUNC__);
-        if(OnTransliterate)
-          OnTransliterate(this,SquishRecord->Kludges,SquishRecord->Kludges,false);
-        else
-          OemToChar(SquishRecord->Kludges,SquishRecord->Kludges);
+        // Сообщение в UTF-8 не трогаем, перекодирует его сервер при выдаче
+        bool bUtf8=IsUtf8Kludges(SquishRecord->Kludges);
+        if(!bUtf8)
+        {
+          if(OnTransliterate)
+            OnTransliterate(this,SquishRecord->Kludges,SquishRecord->Kludges,false);
+          else
+            OemToChar(SquishRecord->Kludges,SquishRecord->Kludges);
+        }
 
 //      FreeMem(SquishRecord->Text);
 
@@ -1432,10 +1462,13 @@ TraceS(__FUNC__);
         SquishRecord->Text=SquishRecord->Kludges+SquishRecord->SqHdr.clen+1;
         FileRead(iSQD,SquishRecord->Text,iTextLength);
         SquishRecord->Text[iTextLength]=0;
-        if(OnTransliterate)
-          OnTransliterate(this,SquishRecord->Text,SquishRecord->Text,false);
-        else
-          OemToChar(SquishRecord->Text,SquishRecord->Text);
+        if(!bUtf8)
+        {
+          if(OnTransliterate)
+            OnTransliterate(this,SquishRecord->Text,SquishRecord->Text,false);
+          else
+            OemToChar(SquishRecord->Text,SquishRecord->Text);
+        }
       }
       __finally
       {
@@ -2026,20 +2059,28 @@ TraceS(__FUNC__);
         delete [] JAMRecord->Kludges;
         JAMRecord->Kludges=new char[iTextLength+iKludgesLength];
         strcpy(JAMRecord->Kludges, asKludhes.c_str());
-        if(OnTransliterate)
-          OnTransliterate(this,JAMRecord->Kludges,JAMRecord->Kludges,false);
-        else
-          OemToChar(JAMRecord->Kludges,JAMRecord->Kludges);
+        // Сообщение в UTF-8 не трогаем, перекодирует его сервер при выдаче
+        bool bUtf8=IsUtf8Kludges(JAMRecord->Kludges);
+        if(!bUtf8)
+        {
+          if(OnTransliterate)
+            OnTransliterate(this,JAMRecord->Kludges,JAMRecord->Kludges,false);
+          else
+            OemToChar(JAMRecord->Kludges,JAMRecord->Kludges);
+        }
 
         JAMRecord->Text=JAMRecord->Kludges+iKludgesLength;
         FileSeek(iJDT,(__int64)JAMHeader->TxtOffset,0);
 
         FileRead(iJDT,JAMRecord->Text,iTextLength);
         JAMRecord->Text[iTextLength-1]=0;
-        if(OnTransliterate)
-          OnTransliterate(this,JAMRecord->Text,JAMRecord->Text,false);
-        else
-          OemToChar(JAMRecord->Text,JAMRecord->Text);
+        if(!bUtf8)
+        {
+          if(OnTransliterate)
+            OnTransliterate(this,JAMRecord->Text,JAMRecord->Text,false);
+          else
+            OemToChar(JAMRecord->Text,JAMRecord->Text);
+        }
       }
       __finally
       {

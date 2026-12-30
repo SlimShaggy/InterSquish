@@ -242,6 +242,7 @@ protected:
   __property TDateTime OrigDateTime={read=FOrigTime, write=SetOrigTime};
   //  virtual void __fastcall CreateNew(void);
 public:
+  bool Utf8; //сообщение пишется в UTF-8: From/To/Subj нельзя обрезать посреди символа
   __fastcall TCustomFTNMsg(TComponent* Owner);
   virtual __fastcall ~TCustomFTNMsg();
   virtual void __fastcall Clear(void);
