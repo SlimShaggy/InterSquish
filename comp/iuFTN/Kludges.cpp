@@ -70,9 +70,10 @@ TFTNAddress Address(cPart1);
   return asResult;
 }
 //---------------------------------------------------------------------------
-// Есть ли в кладжах "CHRS: UTF-8 4". Всё остальное, в том числе отсутствие
-// кладжа, считается CP866. Кладжи - ASCII, поэтому результат не зависит от того,
-// прошёл ли блок перекодировку для клиента.
+// Есть ли в кладжах "CHRS: UTF-8" (уровень не важен: не все программы пишут
+// положенный 4). Всё остальное, в том числе отсутствие кладжа, считается CP866.
+// Кладжи - ASCII, поэтому результат не зависит от того, прошёл ли блок
+// перекодировку для клиента.
 bool __fastcall IsUtf8Kludges(const char *Kludges)
 {
   if(!Kludges)
@@ -86,12 +87,7 @@ bool __fastcall IsUtf8Kludges(const char *Kludges)
       p++;
     if(strnicmp(p,"UTF-8",5))
       return false;
-    p+=5;
-    if(*p!=' ' && *p!='\t')
-      return false;
-    while(*p==' ' || *p=='\t')
-      p++;
-    return *p=='4' && (unsigned char)p[1]<=' ';
+    return (unsigned char)p[5]<=' ';
   }
   return false;
 }

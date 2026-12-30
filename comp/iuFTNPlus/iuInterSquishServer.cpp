@@ -421,7 +421,7 @@ static AnsiString __fastcall CharsetNameForMode(int Mode)
 //---------------------------------------------------------------------------
 // Приводит текст сообщения к кодировке клиента. Текст из сообщения в CP866 к этому
 // моменту уже прошёл Transliterate, кроме режима UTF-8: его получаем из CP866 здесь
-// (через CP866, т.к. в CP1251 теряется псевдографика). Сообщение с "CHRS: UTF-8 4"
+// (через CP866, т.к. в CP1251 теряется псевдографика). Сообщение с "CHRS: UTF-8"
 // хранится нетронутым, поэтому перекодируется здесь для любого режима.
 static AnsiString __fastcall RecodeForClient(AnsiString S, int Mode, bool SrcUtf8)
 {
@@ -1328,7 +1328,7 @@ int iBeginFieldContent;
 
         asFieldContent = DecodeMimeHeader(asFieldContent,Msg->Utf8);
 
-        if (asFieldContent.Length()>72)
+        if (asFieldContent.Length()>71)
         {
             Msg->Lines->Insert(0,"Subject: "+asFieldContent);
             Msg->Lines->Insert(1,"");

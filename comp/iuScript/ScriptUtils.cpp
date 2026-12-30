@@ -204,8 +204,9 @@ AnsiString __fastcall RecodeString(AnsiString S, UINT FromCP, UINT ToCP)
 // Слово заголовка, уже декодированное в UTF-8, приводит к кодировке результата.
 static AnsiString __fastcall Utf8WordToTarget(AnsiString Value, bool ToUtf8)
 {
+    // Декодер base64 из Indy может оставить в конце слова нулевой байт
     if (ToUtf8)
-        return Value;
+        return AnsiString(Value.c_str());
     Value = NormalizeUtf8Punctuation(Value);
     char* buf = new char[Value.Length() + 1];
     strcpy(buf, Value.c_str());

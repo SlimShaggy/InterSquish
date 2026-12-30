@@ -91,13 +91,14 @@ __fastcall TAreaInfo::TAreaInfo()
 }
 
 // Нужно ли писать в эту арию в UTF-8. Явный ключ из Areas.cfg важнее соглашения
-// об имени арии; проверяем настоящий тэг FTN, а не имя, замаскированное mask.ini.
+// об имени арии (сегмент UTF8 или UTF-8 между точками); проверяем настоящий тэг
+// FTN, а не имя, замаскированное mask.ini.
 bool __fastcall TAreaInfo::IsUtf8(void)
 {
     if(Charset!="")
         return Charset=="UTF-8";
-    AnsiString asTag=Tag.UpperCase();
-    return asTag.Pos("UTF8")>0 || asTag.Pos("UTF-8")>0;
+    AnsiString asTag="."+Tag.UpperCase()+".";
+    return asTag.Pos(".UTF8.")>0 || asTag.Pos(".UTF-8.")>0;
 }
 
 AnsiString __fastcall TAreaInfo::getExternalName(AnsiString tagName,AnsiString GroupName)

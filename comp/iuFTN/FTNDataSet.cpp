@@ -528,7 +528,7 @@ char *cpBuffer=GetActiveRecBuf();
   return cpBuffer ? *((int*)(cpBuffer+FBookmarkOfs)):0;
 }
 //---------------------------------------------------------------------------
-// Текущее сообщение помечено как "CHRS: UTF-8 4"
+// Текущее сообщение помечено как "CHRS: UTF-8"
 bool __fastcall TFTNDataSet::IsActiveRecordUtf8(void)
 {
   char *RecBuf=GetActiveRecBuf();
