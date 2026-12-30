@@ -124,43 +124,58 @@ void __fastcall TiuServer::Accept(TObject *Sender,TCustomWinSocket *Socket)
 {
 AnsiString asLogLine="";
 TraceS(__FUNC__);
-//AnsiString asRemoteHost=
-  asLogLine.sprintf("TCP/IP: Accept port=%d socket handle=%d New connection created. Remote host: [%s]\n",
-    Port,Socket->SocketHandle,/*Socket->RemoteHost.c_str(),*/ Socket->RemoteAddress.c_str());
-  FSessionsCount++;
-  Log(asLogLine);
-
-  if(FindInTwitList(Socket->RemoteAddress))
+  // Исключение здесь (например, гонка при обходе списка соединений, когда другая
+  // сессия в этот момент закрывается) убивает поток VCL, принимающий соединения:
+  // порт остаётся открытым, но клиенты больше не обслуживаются (нет приветствия 200,
+  // а после заполнения очереди - отказ в соединении). Поэтому перехватываем и пишем в лог.
+  try
   {
-    asLogLine="";
-    asLogLine.sprintf("TCP/IP: Connection refused by twit condition. Socket handle=%d Remote host: [%s]\n",Socket->SocketHandle, Socket->RemoteAddress.c_str());
-    Socket->Close();
+  //AnsiString asRemoteHost=
+    asLogLine.sprintf("TCP/IP: Accept port=%d socket handle=%d New connection created. Remote host: [%s]\n",
+      Port,Socket->SocketHandle,/*Socket->RemoteHost.c_str(),*/ Socket->RemoteAddress.c_str());
+    FSessionsCount++;
     Log(asLogLine);
-  }
-  else if(FNumSameConnections)
-  {
-  unsigned long ulRemoteAddr=Socket->RemoteAddr.sin_addr.S_un.S_addr;
-  int SameConnections=0;
-    for(int i=0;i<FServerSocket->ActiveConnections;i++)
-    {
-      if(ulRemoteAddr==FServerSocket->Connections[i]->RemoteAddr.sin_addr.S_un.S_addr)
-      {
-        SameConnections++;
-        if(SameConnections>FNumSameConnections)
-        {
-          asLogLine="";
-          asLogLine.sprintf("TCP/IP: Connection refused - limit was exhausted. Socket handle=%d Remote host: [%s]\n",Socket->SocketHandle, Socket->RemoteAddress.c_str());
-          Socket->Close();
-          Log(asLogLine);
 
-        //          FServerSocket->Disconnect((int)Socket->Handle);
-          break;
+    if(FindInTwitList(Socket->RemoteAddress))
+    {
+      asLogLine="";
+      asLogLine.sprintf("TCP/IP: Connection refused by twit condition. Socket handle=%d Remote host: [%s]\n",Socket->SocketHandle, Socket->RemoteAddress.c_str());
+      Socket->Close();
+      Log(asLogLine);
+    }
+    else if(FNumSameConnections)
+    {
+    unsigned long ulRemoteAddr=Socket->RemoteAddr.sin_addr.S_un.S_addr;
+    int SameConnections=0;
+      for(int i=0;i<FServerSocket->ActiveConnections;i++)
+      {
+        if(ulRemoteAddr==FServerSocket->Connections[i]->RemoteAddr.sin_addr.S_un.S_addr)
+        {
+          SameConnections++;
+          if(SameConnections>FNumSameConnections)
+          {
+            asLogLine="";
+            asLogLine.sprintf("TCP/IP: Connection refused - limit was exhausted. Socket handle=%d Remote host: [%s]\n",Socket->SocketHandle, Socket->RemoteAddress.c_str());
+            Socket->Close();
+            Log(asLogLine);
+
+          //          FServerSocket->Disconnect((int)Socket->Handle);
+            break;
+          }
         }
       }
     }
+    if(FOnAccept)
+      FOnAccept(this,Socket);
   }
-  if(FOnAccept)
-    FOnAccept(this,Socket);
+  catch(Exception &exception)
+  {
+    Log(AnsiString("TCP/IP: Exception in Accept: ")+exception.Message+"\n");
+  }
+  catch(...)
+  {
+    Log("TCP/IP: Unknown exception in Accept\n");
+  }
 TraceS(__FUNC__);
 //    FOnAccept(this,Socket->RemoteAddress,Socket->RemoteHost);
 }
