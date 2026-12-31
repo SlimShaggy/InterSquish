@@ -7,3 +7,4 @@ set filename=iss.zip
 if exist %filename% (del %filename%)
 7z a -mx=9 %filename% IS*.exe *.diz *.txt *.cfg SCRIPTS\*.* DOC\RUS\*.* DOC\ENG\*.*
 endlocal
+pause
