@@ -105,6 +105,7 @@ class PACKAGE TiuIssNNTPServerThread : public TiuCustomNNTPServerThread
   AnsiString __fastcall OutCharsetName(void);
   AnsiString __fastcall ToOutCharset(AnsiString S, bool SrcUtf8=false);
   AnsiString __fastcall EncodeHeader(AnsiString S, bool SrcUtf8=false);
+  AnsiString __fastcall EncodeField(TKludges &Kludges, AnsiString UcsName, AnsiString Field, bool SrcUtf8);
 protected:
 
   TAreaInfo * __fastcall GetAreaInfo(int Index);
@@ -284,6 +285,7 @@ private:
   AnsiString __fastcall OutCharsetName(void);
   AnsiString __fastcall ToOutCharset(AnsiString S, bool SrcUtf8=false);
   AnsiString __fastcall EncodeHeader(AnsiString S, bool SrcUtf8=false);
+  AnsiString __fastcall EncodeField(TKludges &Kludges, AnsiString UcsName, AnsiString Field, bool SrcUtf8);
 
 protected:
   virtual void __fastcall Prepare(void);

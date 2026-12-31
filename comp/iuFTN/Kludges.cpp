@@ -92,6 +92,16 @@ bool __fastcall IsUtf8Kludges(const char *Kludges)
   return false;
 }
 //---------------------------------------------------------------------------
+// Кладжи из FSP-1030: полные From/To/Subj, не поместившиеся в поля заголовка.
+// Это не стандарт: FSP-1030 устарел (в архиве - FRL-1021), а заменивший его
+// FTS-5003 их не описывает. Значение, как и GoldEd, всегда считаем UTF-8,
+// независимо от CHRS. Kludge - без ведущего \x1.
+bool __fastcall IsUcsKludge(const char *Kludge)
+{
+  return !strnicmp(Kludge,"UCSFROM:",8) || !strnicmp(Kludge,"UCSTO:",6)
+    || !strnicmp(Kludge,"UCSSUBJ:",8);
+}
+//---------------------------------------------------------------------------
 AnsiString __fastcall ExtractFTNAddr(AnsiString MSGID)
 {
   TraceS(__FUNC__);

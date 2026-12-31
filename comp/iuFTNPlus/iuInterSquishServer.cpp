@@ -479,6 +479,14 @@ AnsiString __fastcall TiuIssNNTPServerThread::EncodeHeader(AnsiString S, bool Sr
   return RecodeLine(ToOutCharset(S,SrcUtf8), OutCharsetName());
 }
 //---------------------------------------------------------------------------
+// ѕоле From/To/Subj дл€ клиента: полное значение из кладжа FSP-1030, если он есть,
+// иначе то, что поместилось в поле заголовка.
+AnsiString __fastcall TiuIssNNTPServerThread::EncodeField(TKludges &Kludges, AnsiString UcsName, AnsiString Field, bool SrcUtf8)
+{
+  AnsiString asFull=Kludges.KludgeByName(UcsName)->AsString;
+  return asFull!="" ? EncodeHeader(asFull,true) : EncodeHeader(Field,SrcUtf8);
+}
+//---------------------------------------------------------------------------
 bool __fastcall TiuIssNNTPServerThread::FindArticle(DWORD ANumber)
 {
 bool Founded;
@@ -523,8 +531,8 @@ bool __fastcall TiuIssNNTPServerThread::PrepareHeader(TArticleHeader &AHeader)
   AnsiString KludgesLine=AnsiString(((TFTNBaseRecord*)(FSquishBase->ActiveRecordBuf))->Kludges);
   TKludges Kludges(KludgesLine);
   bool bUtf8=FSquishBase->IsActiveRecordUtf8();
-  AHeader.asSubj=EncodeHeader(FSquishBase->FieldByName("Subj")->AsString,bUtf8);
-  AHeader.asFrom="\"" + EncodeHeader(FSquishBase->FieldByName("From")->AsString,bUtf8)+"\" <";
+  AHeader.asSubj=EncodeField(Kludges,"UCSSUBJ:",FSquishBase->FieldByName("Subj")->AsString,bUtf8);
+  AHeader.asFrom="\"" + EncodeField(Kludges,"UCSFROM:",FSquishBase->FieldByName("From")->AsString,bUtf8)+"\" <";
   if (Kludges.REPLYADDR!="")
   {
      int posLt = Kludges.REPLYADDR.Pos("<");
@@ -942,6 +950,8 @@ TStringList *slText=new TStringList();
               || !AnsiCompareText(asTemp,"RFC-Content-Type")
               || !AnsiCompareText(asTemp,"RFC-Content-Transfer-Encoding"))
               continue;
+          if(IsUcsKludge(KludgeName.c_str())) //попадают в From, X-Comment-To и Subject
+              continue;
           if(KludgeName!="" && KludgeName.Pos("RFC-")!=0
               && AnsiCompareText(KludgeName,"RFC-Newsgroups:")
               && AnsiCompareText(KludgeName,"RFC-Date:")
@@ -1014,7 +1024,7 @@ TStringList *slText=new TStringList();
       }else  FCurrentArticle+="Path: "+ClientSocket->LocalHost+"!not-for-mail\r\n";
 
       FCurrentArticle+="Distribution: fido7"+AnsiString("\r\n");
-      FCurrentArticle+="From: \""+EncodeHeader(FSquishBase->FieldByName("From")->AsString,bUtf8)+"\" <";
+      FCurrentArticle+="From: \""+EncodeField(Kludges,"UCSFROM:",FSquishBase->FieldByName("From")->AsString,bUtf8)+"\" <";
       //if(Kludges.REPLYADDR!="")
       if (Kludges.REPLYADDR!="")
       {
@@ -1045,9 +1055,9 @@ TStringList *slText=new TStringList();
       }
         TraceS(__FUNC__);
         FCurrentArticle+="\r\n";
-      FCurrentArticle+="X-Comment-To: "+EncodeHeader(FSquishBase->FieldByName("To")->AsString,bUtf8)+"\r\n";
+      FCurrentArticle+="X-Comment-To: "+EncodeField(Kludges,"UCSTO:",FSquishBase->FieldByName("To")->AsString,bUtf8)+"\r\n";
       FCurrentArticle+="Newsgroups: "+SelectedGroup->Tag+"\r\n";
-      FCurrentArticle+="Subject: "+EncodeHeader(FSquishBase->FieldByName("Subj")->AsString,bUtf8)+"\r\n";
+      FCurrentArticle+="Subject: "+EncodeField(Kludges,"UCSSUBJ:",FSquishBase->FieldByName("Subj")->AsString,bUtf8)+"\r\n";
 FCurrentArticleMessageId=MSGID2MessageId(Kludges.MSGID);
       FCurrentArticle+="Message-ID: "+FCurrentArticleMessageId+"\r\n";
       FCurrentArticle+="Date: "+FSquishBase->FieldByName("FTSC_date")->AsString;
@@ -1212,8 +1222,14 @@ TFTNDataSet *SqBase=NULL;
             AsTmp.Pos(asID)
             )
             {
-              Result=SqBase->FieldByName("From")->AsString;
-              if(SqBase->IsActiveRecordUtf8())
+              Result=Kludges->KludgeByName("UCSFROM:")->AsString; //полное им€, всегда в UTF-8
+              bool bUtf8=Result!="";
+              if(!bUtf8)
+              {
+                Result=SqBase->FieldByName("From")->AsString;
+                bUtf8=SqBase->IsActiveRecordUtf8();
+              }
+              if(bUtf8)
               {
                 if(!ToUtf8)
                   Result=RecodeString(Result,CP_UTF8,866);
@@ -1328,15 +1344,13 @@ int iBeginFieldContent;
 
         asFieldContent = DecodeMimeHeader(asFieldContent,Msg->Utf8);
 
-        if (asFieldContent.Length()>71)
+        // ¬ сообщении в UTF-8 полна€ тема есть в кладже UCSSUBJ, см. SetSubject
+        if (!Msg->Utf8 && asFieldContent.Length()>71)
         {
             Msg->Lines->Insert(0,"Subject: "+asFieldContent);
             Msg->Lines->Insert(1,"");
-            Msg->Subject=asFieldContent.SubString(0,71);
-        }else
-        {
-            Msg->Subject=asFieldContent;
         }
+        Msg->Subject=asFieldContent; //обрежетс€ до размера пол€
 
       }
 
@@ -2505,6 +2519,12 @@ AnsiString __fastcall TiuIssPOP3ServerThread::EncodeHeader(AnsiString S, bool Sr
   return RecodeLine(ToOutCharset(S,SrcUtf8), OutCharsetName());
 }
 //---------------------------------------------------------------------------
+AnsiString __fastcall TiuIssPOP3ServerThread::EncodeField(TKludges &Kludges, AnsiString UcsName, AnsiString Field, bool SrcUtf8)
+{
+  AnsiString asFull=Kludges.KludgeByName(UcsName)->AsString;
+  return asFull!="" ? EncodeHeader(asFull,true) : EncodeHeader(Field,SrcUtf8);
+}
+//---------------------------------------------------------------------------
 AnsiString __fastcall TiuIssPOP3ServerThread::RetriveMsg(int MsgNo)
 {
 AnsiString RMsg="";
@@ -2545,6 +2565,8 @@ bool IsAttach;
             if(!AnsiCompareText(asTemp,"RFC-MIME-Version")
                 || !AnsiCompareText(asTemp,"RFC-Content-Type")
                 || !AnsiCompareText(asTemp,"RFC-Content-Transfer-Encoding"))
+                continue;
+            if(IsUcsKludge(KludgeName.c_str())) //попадают в From, To и Subject
                 continue;
             if(KludgeName!="" && KludgeName.Pos("RFC-")!=0
               && AnsiCompareText(KludgeName,"RFC-Newsgroups:")
@@ -2592,7 +2614,7 @@ bool IsAttach;
             slText->Delete(slText->Count-1);
           }
         }
-        RMsg+="From: \""+EncodeHeader(FMsgBase->FieldByName("From")->AsString,bUtf8)+"\" <";
+        RMsg+="From: \""+EncodeField(Kludges,"UCSFROM:",FMsgBase->FieldByName("From")->AsString,bUtf8)+"\" <";
         if(Kludges.REPLYADDR!="")
           RMsg+=ToOutCharset(Kludges.REPLYADDR,bUtf8);
         else
@@ -2608,14 +2630,14 @@ bool IsAttach;
           RMsg+=asFromAcc+"@"+ExtractFTNAddr(Kludges.MSGID);
         }
         RMsg+=">\r\n";
-        RMsg+="To: "+EncodeHeader(FMsgBase->FieldByName("To")->AsString.Trim(),bUtf8)+"\r\n";
+        RMsg+="To: "+EncodeField(Kludges,"UCSTO:",FMsgBase->FieldByName("To")->AsString.Trim(),bUtf8)+"\r\n";
         if(IsAttach)
         {
           RMsg+="Subject: "+EncodeHeader(ExtractFileName(FMsgBase->FieldByName("Subj")->AsString),bUtf8)+"\r\n";
         }
         else
         {
-          RMsg+="Subject: "+EncodeHeader(FMsgBase->FieldByName("Subj")->AsString,bUtf8)+"\r\n";
+          RMsg+="Subject: "+EncodeField(Kludges,"UCSSUBJ:",FMsgBase->FieldByName("Subj")->AsString,bUtf8)+"\r\n";
         }
         RMsg+="Message-ID: "+MSGID2MessageId(Kludges.MSGID)+"\r\n";
         RMsg+="Date: "+FMsgBase->FieldByName("FTSC_date")->AsString;

@@ -528,6 +528,23 @@ char *cpBuffer=GetActiveRecBuf();
   return cpBuffer ? *((int*)(cpBuffer+FBookmarkOfs)):0;
 }
 //---------------------------------------------------------------------------
+// Перекодирует блок кладжей для клиента, не трогая кладжи FSP-1030: они в UTF-8
+// и в сообщениях с другой кодировкой. Перекодировка побайтовая, поэтому смещения
+// в исходном и перекодированном блоках совпадают.
+void __fastcall TFTNDataSet::TransliterateKludges(char *Kludges)
+{
+  AnsiString asOriginal(Kludges);
+  if(FTransliterate)
+    FTransliterate(this,Kludges,Kludges,false);
+  else
+    OemToChar(Kludges,Kludges);
+  const char *cpOriginal=asOriginal.c_str();
+  for(const char *p=strchr(cpOriginal,'\x1');p;p=strchr(p+1,'\x1'))
+    if(IsUcsKludge(p+1))
+      for(const char *q=p+1;(unsigned char)*q>=' ' || *q=='\t';q++)
+        Kludges[q-cpOriginal]=*q;
+}
+//---------------------------------------------------------------------------
 // Текущее сообщение помечено как "CHRS: UTF-8"
 bool __fastcall TFTNDataSet::IsActiveRecordUtf8(void)
 {
@@ -831,12 +848,7 @@ TraceS(__FUNC__);
             TraceS(__FUNC__);
             // Сообщение в UTF-8 не трогаем, перекодирует его сервер при выдаче
             if(!IsUtf8Kludges(MsgBuf))
-            {
-              if(OnTransliterate)
-                OnTransliterate(this, MsgBuf, MsgBuf, false);
-              else
-                OemToChar(MsgBuf, MsgBuf);
-            }
+              TransliterateKludges(MsgBuf);
             FreeMem(MsgRecord->Kludges);//Удаляем старое
             MsgRecord->Kludges=MsgBuf;
             MsgRecord->Text=FoundBeginText(MsgBuf);
@@ -1448,12 +1460,7 @@ TraceS(__FUNC__);
         // Сообщение в UTF-8 не трогаем, перекодирует его сервер при выдаче
         bool bUtf8=IsUtf8Kludges(SquishRecord->Kludges);
         if(!bUtf8)
-        {
-          if(OnTransliterate)
-            OnTransliterate(this,SquishRecord->Kludges,SquishRecord->Kludges,false);
-          else
-            OemToChar(SquishRecord->Kludges,SquishRecord->Kludges);
-        }
+          TransliterateKludges(SquishRecord->Kludges);
 
 //      FreeMem(SquishRecord->Text);
 
@@ -2062,12 +2069,7 @@ TraceS(__FUNC__);
         // Сообщение в UTF-8 не трогаем, перекодирует его сервер при выдаче
         bool bUtf8=IsUtf8Kludges(JAMRecord->Kludges);
         if(!bUtf8)
-        {
-          if(OnTransliterate)
-            OnTransliterate(this,JAMRecord->Kludges,JAMRecord->Kludges,false);
-          else
-            OemToChar(JAMRecord->Kludges,JAMRecord->Kludges);
-        }
+          TransliterateKludges(JAMRecord->Kludges);
 
         JAMRecord->Text=JAMRecord->Kludges+iKludgesLength;
         FileSeek(iJDT,(__int64)JAMHeader->TxtOffset,0);

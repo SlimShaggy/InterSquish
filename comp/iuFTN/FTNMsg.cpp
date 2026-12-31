@@ -293,12 +293,28 @@ void __fastcall TCustomFTNMsg::SetOrigTime(TDateTime Value)
   strncpy(FHeader->DateTime,DateStr.c_str(),19);
 }
 //---------------------------------------------------------------------------
+// Если значение не помещается в поле заголовка, пишет его целиком в кладж
+// FSP-1030. Только для сообщений в UTF-8.
+void __fastcall TCustomFTNMsg::SetUcsKludge(AnsiString Name,AnsiString Value,int FieldSize)
+{
+  if(!Utf8)
+    return;
+  if(Value.Length()<=FieldSize)
+    Value=""; //пустые кладжи в пакет не пишутся
+  Value.Unique();
+  for(char *Ptr=Value.c_str();*Ptr;Ptr++)
+    if((unsigned char)*Ptr<' ') //управляющий символ оборвал бы строку кладжа
+      *Ptr=' ';
+  FKludges->KludgeByName(Name)->AsString=Value;
+}
+//---------------------------------------------------------------------------
 void __fastcall TCustomFTNMsg::SetFromName(AnsiString Value)
 {
   strncpy(FHeader->FromUser,Value.c_str(),35);
   FHeader->FromUser[35]=0;
   if(Utf8)
     TrimUtf8Tail(FHeader->FromUser);
+  SetUcsKludge("UCSFROM:",Value,35);
 }
 //---------------------------------------------------------------------------
 void __fastcall TCustomFTNMsg::SetToName(AnsiString Value)
@@ -307,6 +323,7 @@ void __fastcall TCustomFTNMsg::SetToName(AnsiString Value)
   FHeader->ToUser[35]=0;
   if(Utf8)
     TrimUtf8Tail(FHeader->ToUser);
+  SetUcsKludge("UCSTO:",Value,35);
 }
 //---------------------------------------------------------------------------
 AnsiString __fastcall TCustomFTNMsg::GetToName(void)
@@ -320,6 +337,7 @@ void __fastcall TCustomFTNMsg::SetSubject(AnsiString Value)
   FHeader->Subject[71]=0;
   if(Utf8)
     TrimUtf8Tail(FHeader->Subject);
+  SetUcsKludge("UCSSUBJ:",Value,71);
 }
 //---------------------------------------------------------------------------
 void __fastcall TCustomFTNMsg::Clear(void)

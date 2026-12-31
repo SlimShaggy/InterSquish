@@ -226,6 +226,7 @@ private:
   void __fastcall SetToName(AnsiString Value);
   AnsiString __fastcall GetToName(void);
   void __fastcall SetSubject(AnsiString Value);
+  void __fastcall SetUcsKludge(AnsiString Name,AnsiString Value,int FieldSize);
 protected:
   __property TStringList *Lines={read=GetLines};
   __property TKludges *Kludges={read=GetKludges};

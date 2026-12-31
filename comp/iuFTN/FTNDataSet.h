@@ -68,6 +68,7 @@ protected:
 	virtual int __fastcall GetRecNo(void);
 	virtual void __fastcall ClearCalcFields(char * Buffer);
   virtual int __fastcall Translate(char * Src, char * Dest, bool ToOem);
+  void __fastcall TransliterateKludges(char *Kludges);
 	virtual void __fastcall InternalHandleException(void) {};
   TStream* __fastcall CreateBlobStream(TField* Field, TBlobStreamMode Mode);
   virtual unsigned int __fastcall GetMsgNo(unsigned int Index){return 0;};
